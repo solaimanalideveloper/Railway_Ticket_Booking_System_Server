@@ -3,7 +3,6 @@ import mongoose, { Schema } from "mongoose";
 import { afterAll, describe, expect, it } from "vitest";
 
 const mongoUri = process.env.MONGODB_TEST_URI;
-const runId = randomUUID();
 
 if (mongoUri) {
   let parsedMongoUri: URL;
@@ -45,6 +44,7 @@ describe.skipIf(!mongoUri)("MongoDB transaction smoke test", () => {
   });
 
   it("commits Mongoose writes atomically", async () => {
+    const runId = randomUUID();
     if (!mongoUri) {
       throw new Error("MONGODB_TEST_URI is required.");
     }
@@ -67,5 +67,34 @@ describe.skipIf(!mongoUri)("MongoDB transaction smoke test", () => {
       await session.endSession();
       await SmokeRecord.deleteMany({ runId });
     }
-  });
+  }, 15_000);
+
+  it("rolls back every write when a transaction fails", async () => {
+    const runId = randomUUID();
+    if (!mongoUri) {
+      throw new Error("MONGODB_TEST_URI is required.");
+    }
+    await mongoose.connect(mongoUri, { serverSelectionTimeoutMS: 5000 });
+
+    const session = await mongoose.startSession();
+    try {
+      await expect(
+        session.withTransaction(async () => {
+          await SmokeRecord.create(
+            [
+              { runId, name: "transaction-rollback-1" },
+              { runId, name: "transaction-rollback-2" },
+            ],
+            { session },
+          );
+          throw new Error("Force transaction rollback.");
+        }),
+      ).rejects.toThrow("Force transaction rollback.");
+
+      expect(await SmokeRecord.countDocuments({ runId })).toBe(0);
+    } finally {
+      await session.endSession();
+      await SmokeRecord.deleteMany({ runId });
+    }
+  }, 15_000);
 });
