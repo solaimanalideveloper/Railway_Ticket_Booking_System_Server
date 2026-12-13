@@ -26,6 +26,12 @@ The development MongoDB instance has no authentication; its loopback-only
 binding is intentional. Do not expose this service or reuse this configuration
 outside local development.
 
+Set `BETTER_AUTH_URL` to the API origin and `WEB_ORIGIN` to the frontend origin.
+Generate a unique `BETTER_AUTH_SECRET` with `openssl rand -base64 32` and store
+it only in `backend/.env`. Set local `DEMO_PASSENGER_NAME`,
+`DEMO_PASSENGER_EMAIL`, and `DEMO_PASSENGER_PASSWORD` values there; never use
+real passenger data.
+
 Check replica-set readiness:
 
 ```bash
@@ -37,8 +43,21 @@ docker compose -f backend/docker-compose.yml exec mongo mongosh --quiet --eval \
 Start the API after MongoDB reports healthy:
 
 ```bash
+npm run seed:passenger --workspace @railwayx/api
 npm run dev
 ```
+
+The seed command creates or verifies the single local demo passenger. It is
+disabled when `NODE_ENV=production`. The API shares Mongoose's MongoDB client
+with Better Auth; it does not open a second database connection.
+
+The passenger endpoints are `POST /api/v1/auth/login`,
+`POST /api/v1/auth/logout`, and `GET /api/v1/auth/session`. Better Auth's
+Express 5 `/api/v1/auth/*splat` handler is mounted before global JSON parsing.
+Only the health endpoint is passed through the generic handler; public
+registration, reset, and email-verification routes are not exposed. CSRF uses
+Better Auth's trusted-origin and Fetch Metadata checks with `SameSite=Lax`
+cookies; no custom CSRF token route or header is used.
 
 Run API checks with:
 
@@ -70,10 +89,14 @@ docker compose -f backend/docker-compose.yml down --volumes
 docker compose -f backend/docker-compose.yml up -d mongo
 ```
 
+## Authentication
+
+The auth adapter, seven-day session behavior, cookie configuration, origin-based
+CSRF policy, endpoint mappings, and seed behavior are recorded in
+[ADR-0003](./adr/0003-authentication-sessions.md).
+
 ## Deferred decisions
 
-- Better Auth handler path, cookie/CSRF details, and dependencies are deferred
-  until the API contract and integration requirements are confirmed.
 - Seat persistence for the Server backend is selected as separate allocation
   documents in [ADR-0004](./adr/0004-seat-storage.md). Production booking logic
   remains unimplemented.

@@ -64,7 +64,7 @@ duplicate those collections as Mongoose models.
 
 | Model / collection | Planned data and constraints |
 |---|---|
-| Better Auth user/session | Preloaded verified user, passenger role, credentials and server-side session. Confirm adapter field/ID mapping before referencing the user from domain documents. No registration flow. |
+| Better Auth user/session | Preloaded verified passenger, role, credentials and server-side session. Mongo adapter stores BSON ObjectIds and returns hex strings. No public registration flow. |
 | `Trip` | Existing documented fields: train name/number, origin/destination, UTC departure/arrival, integer `farePaisa`, and published status. Seed one future trip. Require exactly 100 distinct seat numbers, 1–100. Do not add trip-management operations. |
 | `SeatAllocation` | One document per `(tripId, seatNumber)`, with available/held/booked state, booking reference, and `expiresAt`. Enforce unique `{ tripId: 1, seatNumber: 1 }`. The Server backend choice is recorded in [ADR-0004](./adr/0004-seat-storage.md). A hold is active only while `expiresAt > now`; TTL cleanup is not correctness. |
 | `Booking` | Unique server-generated 8-character uppercase `bookingReference`; passenger and trip references; selected seat numbers; one name per seat; lead email; server-computed integer-paisa total; status and timestamps. Create the pending-payment booking and all seat holds atomically. |
@@ -82,11 +82,10 @@ reference; unique PSP transaction ID; and unique ticket code and booking ID.
 - Re-read the approved requirements and API contract before implementation.
 - Reconcile the API/OpenAPI booking-reference text with the SRS resolution:
   random 8-character uppercase code, with collision retry.
-- Verify the Better Auth Mongo adapter, API handler/mount mapping, session
-  cookie settings, CSRF-token issuance, and server-side credential behavior.
-- Plan startup and shutdown for Better Auth's required `MongoClient` alongside
-  Mongoose; do not assume the existing Mongoose connection alone configures
-  the Better Auth adapter.
+- Authentication decisions are implemented in
+  [ADR-0003](./adr/0003-authentication-sessions.md): the adapter shares
+  Mongoose's `MongoClient`; Better Auth CSRF controls replace the custom-token
+  plan; session and route mappings are fixed.
 - Confirm SSLCommerz sandbox account access, enabled methods, callback fields,
   signature verification procedure, and sandbox-only configuration guard.
 - Prepare fixtures for one verified passenger and one published future trip
@@ -103,7 +102,8 @@ schema while their required contract/behavior is still being guessed.
   integration guide. Keep connection lifecycle in startup/configuration code.
 - Map the documented login/logout routes to Better Auth without exposing
   provider-specific routes as a changed public contract.
-- Require CSRF protection for state-changing session-authenticated requests.
+- Use trusted-origin, Fetch Metadata, and SameSite CSRF protections. Do not
+  issue or require a custom CSRF token or `X-CSRF-Token` header.
 - Allow credentialed CORS only from the configured frontend origin; never use a
   wildcard origin for cookie-based sessions.
 - When frontend integration is approved, browser requests must include
@@ -196,7 +196,7 @@ server-controlled.
 |---|---|
 | Express 5, TypeScript, Mongoose, CORS, Helmet, dotenv | Already present in `backend/`; reuse. |
 | Vitest and Supertest | Already present in `backend/`; use for focused unit and API tests. |
-| Better Auth and MongoDB adapter | `better-auth` and `@better-auth/mongo-adapter` are not present. Add after confirming supported versions, adapter configuration, handler mapping, cookies, and CSRF behavior. Declare the MongoDB driver directly if required by the adapter's peer dependencies. |
+| Better Auth and MongoDB adapter | `better-auth`, `@better-auth/mongo-adapter`, and the MongoDB 7 driver are installed in `backend/`; configuration and compatibility are recorded in ADR-0003. |
 | SSLCommerz integration | No provider package selected. Verify the supported sandbox integration first; choose a maintained SDK only if justified, otherwise use the existing Node runtime's HTTP client behind `PaymentProvider`. No live credentials. |
 | Frontend API client | No API client is present in the Client app. Future integration can use native `fetch`; no additional frontend dependency is required by this backend plan. |
 
@@ -246,9 +246,6 @@ representative load testing.
 
 ### Other decisions to resolve before the affected phase
 
-- **Better Auth:** handler mount/contract mapping, adapter ID representation,
-  cookie name, CSRF token route, and session details. The API requires
-  `X-CSRF-Token`; its issuance route is unresolved.
 - **SSLCommerz:** enabled sandbox methods and exact callback/signature fields
   and algorithm. The API intentionally leaves provider payload fields open
   until sandbox verification.

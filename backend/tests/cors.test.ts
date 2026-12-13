@@ -28,18 +28,24 @@ describe("CORS", () => {
 
   it("answers allowed preflight requests", async () => {
     const response = await request(app)
-      .options("/api/auth/session")
+      .options("/api/v1/auth/session")
       .set("Origin", allowedOrigin)
       .set("Access-Control-Request-Method", "POST")
       .set(
         "Access-Control-Request-Headers",
-        "content-type,x-csrf-token,x-correlation-id",
+        "content-type,x-correlation-id",
       );
 
     expect(response.status).toBe(204);
     expect(response.headers["access-control-allow-origin"]).toBe(allowedOrigin);
     expect(response.headers["access-control-allow-credentials"]).toBe("true");
     expect(response.headers["access-control-allow-headers"]).toContain(
+      "Content-Type",
+    );
+    expect(response.headers["access-control-allow-headers"]).toContain(
+      "X-Correlation-ID",
+    );
+    expect(response.headers["access-control-allow-headers"]).not.toContain(
       "X-CSRF-Token",
     );
   });

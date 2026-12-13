@@ -1,4 +1,6 @@
 export type ApiEnvironment = {
+  betterAuthSecret: string;
+  betterAuthUrl: string;
   mongoUri: string;
   port: number;
   webOrigin: string;
@@ -56,5 +58,31 @@ export function parseEnvironment(
     throw new Error("WEB_ORIGIN must be an HTTP or HTTPS origin.");
   }
 
-  return { mongoUri, port, webOrigin };
+  const betterAuthSecret = environment.BETTER_AUTH_SECRET;
+  if (!betterAuthSecret || betterAuthSecret.length < 32) {
+    throw new Error("BETTER_AUTH_SECRET must contain at least 32 characters.");
+  }
+
+  const betterAuthUrl = environment.BETTER_AUTH_URL;
+  if (!betterAuthUrl) {
+    throw new Error("BETTER_AUTH_URL must be set.");
+  }
+
+  let parsedBetterAuthUrl: URL;
+  try {
+    parsedBetterAuthUrl = new URL(betterAuthUrl);
+  } catch {
+    throw new Error("BETTER_AUTH_URL must be an HTTP or HTTPS origin.");
+  }
+
+  if (
+    !["http:", "https:"].includes(parsedBetterAuthUrl.protocol) ||
+    parsedBetterAuthUrl.origin !== betterAuthUrl ||
+    parsedBetterAuthUrl.username ||
+    parsedBetterAuthUrl.password
+  ) {
+    throw new Error("BETTER_AUTH_URL must be an HTTP or HTTPS origin.");
+  }
+
+  return { betterAuthSecret, betterAuthUrl, mongoUri, port, webOrigin };
 }

@@ -58,7 +58,7 @@ describe.skipIf(!mongoUri)("MongoDB transaction smoke test", () => {
             { runId, name: "transaction-smoke-1" },
             { runId, name: "transaction-smoke-2" },
           ],
-          { session },
+          { session, ordered: true },
         );
       });
 
@@ -85,7 +85,7 @@ describe.skipIf(!mongoUri)("MongoDB transaction smoke test", () => {
               { runId, name: "transaction-rollback-1" },
               { runId, name: "transaction-rollback-2" },
             ],
-            { session },
+            { session, ordered: true },
           );
           throw new Error("Force transaction rollback.");
         }),

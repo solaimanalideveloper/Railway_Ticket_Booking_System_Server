@@ -11,7 +11,6 @@ export function createCorsMiddleware(webOrigin: string) {
       "Authorization",
       "Content-Type",
       "X-Correlation-ID",
-      "X-CSRF-Token",
     ],
     exposedHeaders: ["X-Correlation-ID"],
   };

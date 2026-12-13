@@ -5,6 +5,8 @@ const validEnvironment = {
   PORT: "3001",
   MONGODB_URI: "mongodb://127.0.0.1:27017/railwayx?replicaSet=rs0",
   WEB_ORIGIN: "http://localhost:3000",
+  BETTER_AUTH_URL: "http://localhost:3001",
+  BETTER_AUTH_SECRET: "a-test-secret-longer-than-thirty-two-characters",
 };
 
 describe("parseEnvironment", () => {
@@ -13,6 +15,8 @@ describe("parseEnvironment", () => {
       port: 3001,
       mongoUri: validEnvironment.MONGODB_URI,
       webOrigin: validEnvironment.WEB_ORIGIN,
+      betterAuthUrl: validEnvironment.BETTER_AUTH_URL,
+      betterAuthSecret: validEnvironment.BETTER_AUTH_SECRET,
     });
   });
 
@@ -38,5 +42,20 @@ describe("parseEnvironment", () => {
         WEB_ORIGIN: "http://localhost:3000/path",
       }),
     ).toThrow("WEB_ORIGIN must be an HTTP or HTTPS origin.");
+  });
+
+  it("requires a strong Better Auth secret and an explicit base URL", () => {
+    expect(() =>
+      parseEnvironment({
+        ...validEnvironment,
+        BETTER_AUTH_SECRET: "too-short",
+      }),
+    ).toThrow("BETTER_AUTH_SECRET must contain at least 32 characters.");
+    expect(() =>
+      parseEnvironment({
+        ...validEnvironment,
+        BETTER_AUTH_URL: undefined,
+      }),
+    ).toThrow("BETTER_AUTH_URL must be set.");
   });
 });

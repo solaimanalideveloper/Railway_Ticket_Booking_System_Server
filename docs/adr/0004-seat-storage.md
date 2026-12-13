@@ -27,6 +27,8 @@ with array filters.
   seats, and one 100-seat booking. Reported latencies are per-request p50/p95
   across each batch; throughput is completed attempts divided by batch wall
   time. Times are local prototype measurements, not production SLOs.
+- The measurements below are from a rerun against a fresh disposable replica
+  set on 2026-12-13; they supersede the earlier trial results.
 - Also tested the unique index, full 100-seat reservation, a multi-seat request
   containing an unavailable seat, expired and active hold behavior, and
   transaction rollback after seat and booking writes.
@@ -38,9 +40,9 @@ Median across the three trials:
 
 | Scenario | A: separate allocation docs | B: seats embedded in Trip |
 |---|---:|---:|
-| 32 same-seat attempts | 1 success, 31 conflicts; p50 165.56 ms, p95 172.55 ms | 1 success, 31 conflicts; p50 86.24 ms, p95 91.17 ms |
-| 50 different-seat attempts | 50 successes; p50 104.02 ms, p95 113.79 ms; 431.67 ops/s | 50 successes; p50 492.44 ms, p95 825.93 ms; 54.17 ops/s |
-| Atomic 100-seat reservation | 39.43 ms | 26.49 ms |
+| 32 same-seat attempts | 1 success, 31 conflicts; p50 156.12 ms, p95 164.81 ms | 1 success, 31 conflicts; p50 86.36 ms, p95 96.87 ms |
+| 50 different-seat attempts | 50 successes; p50 110.83 ms, p95 179.63 ms; 276.16 ops/s | 50 successes; p50 516.40 ms, p95 848.65 ms; 43.75 ops/s |
+| Atomic 100-seat reservation | 37.15 ms | 27.66 ms |
 
 Both options passed all correctness checks in every trial:
 
@@ -57,11 +59,11 @@ Both options passed all correctness checks in every trial:
 
 Choose **A: separate `SeatAllocation` documents** for the Server backend.
 
-The 50-way disjoint-seat workload had about 8x the measured throughput of B
-(431.67 vs. 54.17 ops/s) and about 7.3x lower p95 latency (113.79 vs. 825.93
+The 50-way disjoint-seat workload had about 6.3x the measured throughput of B
+(276.16 vs. 43.75 ops/s) and about 4.7x lower p95 latency (179.63 vs. 848.65
 ms). This is the clearest contention difference: independent seats can be
 written independently, while every B request contends on the same Trip
-document. A's 100-seat reservation was 12.94 ms slower at the median in this
+document. A's 100-seat reservation was 9.49 ms slower at the median in this
 local experiment; both options completed it in under 40 ms. No booking latency
 SLO is defined in the approved requirements.
 
